@@ -10,7 +10,7 @@ RUN if [ "$(dpkg --print-architecture)" = amd64 ]; then \
       printf 'Types: deb\nURIs: http://ports.ubuntu.com/ubuntu-ports\nSuites: noble noble-updates noble-security\nComponents: main universe\nArchitectures: arm64\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' > /etc/apt/sources.list.d/arm64.sources && \
       dpkg --add-architecture arm64 && gcc_arm64=crossbuild-essential-arm64; \
     else gcc_arm64=build-essential; fi && apt-get update && \
-    apt-get install -y --no-install-recommends cmake ninja-build pkg-config git ca-certificates python3 clang lld llvm $gcc_arm64 \
+    apt-get install -y --no-install-recommends cmake ninja-build pkg-config git ca-certificates python3 python3-venv clang lld llvm librsvg2-bin $gcc_arm64 \
       libvulkan-dev:arm64 zlib1g-dev:arm64 libxcb1-dev:arm64 libx11-dev:arm64 libxext-dev:arm64 libxrandr-dev:arm64 libxi-dev:arm64 libxcursor-dev:arm64 \
       libxfixes-dev:arm64 libxss-dev:arm64 libxkbcommon-dev:arm64 libwayland-dev:arm64 wayland-protocols libdecor-0-dev:arm64 \
       libasound2-dev:arm64 libpulse-dev:arm64 libpipewire-0.3-dev:arm64 libudev-dev:arm64 libdrm-dev:arm64 libdbus-1-dev:arm64 && \

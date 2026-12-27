@@ -1,11 +1,14 @@
 #!/bin/sh
-# Builds Asterwake-<version>-aarch64.AppImage on an x86_64 or arm64 machine with Docker (the cross image of linux/build.sh):
+# Builds Asterwake-<version>-aarch64.AppImage on an x86_64 or arm64 machine with Docker or Podman (the cross image of linux/build.sh):
 #   linux/appimage/build-appimage.sh [title ID ...]      default: every host already built in linux/build/, else Mario Kart World
 # One host binary per game goes in (the game profile is compiled into the host, as on Android). Output: linux/build/appimage/
-# Downloads appimagetool (x86_64) and the aarch64 AppImage runtime from the AppImage project's GitHub releases on first use, and fontTools from PyPI.
+# (NX_APPIMAGE_OUT overrides the output path and name.) Downloads appimagetool for this machine's architecture (x86_64 or aarch64)
+# and the aarch64 AppImage runtime from the AppImage project's GitHub releases on first use; rsvg-convert and fontTools run in
+# the build image, so the host needs only Docker or Podman, git and curl.
 # The pins: a version and the sha256 GitHub lists for the asset on its release page (a cached file is checked again on every run, a download before use).
 APPIMAGETOOL_VERSION=1.9.1
-APPIMAGETOOL_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+APPIMAGETOOL_SHA256_X86_64=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+APPIMAGETOOL_SHA256_AARCH64=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
 RUNTIME_VERSION=20251108   # (github.com/AppImage/type2-runtime: runtime-aarch64)
 RUNTIME_SHA256=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
 FONTTOOLS_VERSION=4.67.0   # (as .github/requirements/lint.txt; a wheel, not hash-checked)
@@ -15,6 +18,18 @@ IDS="$*"
 [ -n "$IDS" ] || IDS=$(ls "$ROOT/linux/build" 2>/dev/null | grep -E '^[0-9A-F]{16}$' | tr '\n' ' ')
 [ -n "$IDS" ] || IDS=0400C3F00006E000
 VER=$(git -C "$ROOT" describe --tags --always 2>/dev/null | sed 's/^v//'); VER=${VER:-dev}
+# The repository Prepare downloads this commit from: NX_SOURCE_URL, else origin's URL when it is a GitHub or Forgejo remote, else upstream's
+SRC_URL=${NX_SOURCE_URL:-}
+if [ -z "$SRC_URL" ]; then
+  SRC_URL=$(git -C "$ROOT" remote get-url origin 2>/dev/null || true)
+  case "$SRC_URL" in
+    git@github.com:*) SRC_URL="https://github.com/${SRC_URL#git@github.com:}" ;;
+    ssh://git@github.com/*) SRC_URL="https://github.com/${SRC_URL#ssh://git@github.com/}" ;;
+    git@*:*) src_host=${SRC_URL#git@}; src_host=${src_host%%:*}; src_path=${SRC_URL#*:}; SRC_URL="https://$src_host/$src_path" ;;
+  esac
+  SRC_URL=${SRC_URL%.git}
+  case "$SRC_URL" in https://*|http://*) ;; *) SRC_URL=https://github.com/Link-248/asterwake ;; esac
+fi
 
 rm -rf "$APPDIR"; mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib/sdl3" "$TOOLS"
 for id in $IDS; do
@@ -25,13 +40,15 @@ done
 cp -L "$ROOT/linux/build/sdl3/out/lib/libSDL3.so.0" "$APPDIR/usr/lib/sdl3/"
 cp "$HERE/AppRun" "$APPDIR/AppRun"; chmod +x "$APPDIR/AppRun"
 cp "$HERE/asterwake.desktop" "$APPDIR/"
-rsvg-convert -w 256 -h 256 "$ROOT/android/images/logo.svg" -o "$APPDIR/asterwake.png"
+# rsvg-convert and fontTools come from the build image: hosts such as Armada OS do not ship them
+. "$ROOT/linux/common.sh"
+nx_run "rsvg-convert -w 256 -h 256 /src/android/images/logo.svg -o /src/linux/build/appimage/AppDir/asterwake.png"
 cp "$ROOT/LICENSE" "$APPDIR/" 2>/dev/null || true
 cp "$ROOT/linux/README.md" "$APPDIR/README.md"
 mkdir -p "$APPDIR/usr/share/asterwake"; cp "$ROOT/linux/tools/asterwake-governor" "$ROOT/linux/tools/install-governor-helper.sh" "$APPDIR/usr/share/asterwake/"
 # the source it was built from, for the launcher's "Prepare a game" (it downloads that exact tree for the packer): NX_SOURCE_URL is a repository that has the commit,
 # on GitHub or a Forgejo (both serve <url>/archive/<commit>.tar.gz)
-printf 'commit %s\nurl %s\nversion %s\nchain %s\nabi %s\n' "$(git -C "$ROOT" rev-parse HEAD)" "${NX_SOURCE_URL:-https://github.com/Link-248/asterwake}" "$VER" \
+printf 'commit %s\nurl %s\nversion %s\nchain %s\nabi %s\n' "$(git -C "$ROOT" rev-parse HEAD)" "$SRC_URL" "$VER" \
   "$(sed -n 's/^#define DMSH_VK_CHAIN "\([0-9a-f]*\)".*/\1/p' "$ROOT/dm/gfx/nvn/dmsh_chain_vk.h")" \
   "$(sed -n 's/^#define DMSH_VK_ABI "\([0-9a-f]*\)".*/\1/p' "$ROOT/dm/gfx/nvn/dmsh_chain_vk.h")" > "$APPDIR/usr/share/asterwake/source"
 # the known transitions of the shader library (android/SHADERS.md, "Known transitions"), as the APK carries its chain's rows: the launcher shows a pack whose
@@ -39,14 +56,15 @@ printf 'commit %s\nurl %s\nversion %s\nchain %s\nabi %s\n' "$(git -C "$ROOT" rev
 cp "$ROOT/dm/gfx/vk_android/vka_known_transitions.tsv" "$APPDIR/usr/share/asterwake/known_transitions.tsv"
 cp "$HERE/launcher.py" "$HERE/steam_shortcut.py" "$APPDIR/usr/share/asterwake/"
 # The shared-font stand-ins, as the APK carries them (GameFonts.java, build.gradle nxExtFont): Noto Sans as standard.ttf and the button icons' nintendo_ext.ttf
-# (dm/tools/make_ext_font.py, letters from the same Noto Sans; fontTools in a Python environment of its own under tools/). AppRun sets DM_FONT_DIR to them
+# (dm/tools/make_ext_font.py, letters from the same Noto Sans; fontTools installed in a Python environment of its own under tools/, inside the build image). AppRun sets DM_FONT_DIR to them
 F="$APPDIR/usr/share/asterwake/fonts"; mkdir -p "$F"
 cp "$ROOT/dm/third_party/fonts/NotoSans-Regular-subset.ttf" "$F/standard.ttf"; cp "$ROOT/dm/third_party/fonts/OFL.txt" "$F/OFL.txt"
-{ [ -x "$TOOLS/pyenv/bin/python" ] || python3 -m venv "$TOOLS/pyenv"; } && "$TOOLS/pyenv/bin/python" -m pip -q install --only-binary :all: "fonttools==$FONTTOOLS_VERSION" || true
-"$TOOLS/pyenv/bin/python" "$ROOT/dm/tools/make_ext_font.py" "$F/nintendo_ext.ttf" "$ROOT/dm/third_party/fonts/NotoSans-Regular-subset.ttf" >/dev/null ||
+nx_run "{ [ -x /src/linux/build/appimage/tools/pyenv/bin/python ] || python3 -m venv /src/linux/build/appimage/tools/pyenv; } &&
+  /src/linux/build/appimage/tools/pyenv/bin/python -m pip -q install --only-binary :all: fonttools==$FONTTOOLS_VERSION &&
+  /src/linux/build/appimage/tools/pyenv/bin/python /src/dm/tools/make_ext_font.py /src/linux/build/appimage/AppDir/usr/share/asterwake/fonts/nintendo_ext.ttf /src/dm/third_party/fonts/NotoSans-Regular-subset.ttf" >/dev/null ||
   { rm -f "$F/nintendo_ext.ttf"; echo "[RED] nintendo_ext.ttf not made (fontTools): button icons in game text will be drawn as '?'"; }
 
-# appimagetool runs here (x86_64); the runtime put in front of the image is the aarch64 one
+# appimagetool runs on this machine (x86_64 or aarch64); the runtime put in front of the image is the aarch64 one
 sha256() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi < "$1" | cut -d' ' -f1; }
 # fetch <url> <file> <sha256>: a cached file that is not the pin is deleted and downloaded again; the download goes to <file>.part and is renamed only
 # when its sha256 is the pin, else the script stops (exit, not set -e)
@@ -56,9 +74,16 @@ fetch() {
   got=$(sha256 "$2.part"); [ "$got" = "$3" ] || { rm -f "$2.part"; echo "[RED] $(basename "$2"): sha256 $got, expected $3"; exit 1; }
   mv "$2.part" "$2"
 }
-AIT="$TOOLS/appimagetool-$APPIMAGETOOL_VERSION"; RT="$TOOLS/runtime-aarch64-$RUNTIME_VERSION"
-fetch "https://github.com/AppImage/appimagetool/releases/download/$APPIMAGETOOL_VERSION/appimagetool-x86_64.AppImage" "$AIT" "$APPIMAGETOOL_SHA256"; chmod +x "$AIT"
+HOST_ARCH=$(uname -m)
+case "$HOST_ARCH" in
+  x86_64|amd64) AIT_ASSET=appimagetool-x86_64.AppImage; AIT_SHA=$APPIMAGETOOL_SHA256_X86_64 ;;
+  aarch64|arm64) AIT_ASSET=appimagetool-aarch64.AppImage; AIT_SHA=$APPIMAGETOOL_SHA256_AARCH64 ;;
+  *) echo "[RED] appimagetool: unsupported host architecture $HOST_ARCH (x86_64 or aarch64)" >&2; exit 1 ;;
+esac
+AIT="$TOOLS/appimagetool-$APPIMAGETOOL_VERSION-$HOST_ARCH"; RT="$TOOLS/runtime-aarch64-$RUNTIME_VERSION"
+fetch "https://github.com/AppImage/appimagetool/releases/download/$APPIMAGETOOL_VERSION/$AIT_ASSET" "$AIT" "$AIT_SHA"; chmod +x "$AIT"
 fetch "https://github.com/AppImage/type2-runtime/releases/download/$RUNTIME_VERSION/runtime-aarch64" "$RT" "$RUNTIME_SHA256"
-IMG="$OUT/Asterwake-$VER-aarch64.AppImage"
+IMG=${NX_APPIMAGE_OUT:-"$OUT/Asterwake-$VER-aarch64.AppImage"}
+mkdir -p "$(dirname "$IMG")"
 ARCH=aarch64 "$AIT" --appimage-extract-and-run --no-appstream --runtime-file "$RT" "$APPDIR" "$IMG" 2>&1 | tail -3
 ls -la "$IMG"

@@ -175,16 +175,18 @@ community build, not an official one.
 
 ### Building it, step by step
 
-You need an **x86_64 PC running Linux** (the AppImage tool the script downloads is an x86_64 program; the result runs
-on the aarch64 handheld) with several GB free and an internet connection.
+You need an **x86_64 or arm64 Linux machine** (the AppImage tool the script downloads matches the build machine's
+architecture; the result runs on the aarch64 handheld) with several GB free and an internet connection.
 
 1. Install the tools. Debian / Ubuntu:
 
-       sudo apt install git curl docker.io librsvg2-bin python3 python3-venv
+       sudo apt install git curl docker.io
 
-   Arch / CachyOS: `sudo pacman -S git curl docker librsvg python`. Then let your user run Docker without `sudo`
-   and start it: `sudo usermod -aG docker $USER`, `sudo systemctl enable --now docker`, log out and back in.
-   `docker run --rm hello-world` must work before you go on.
+   Arch / CachyOS: `sudo pacman -S git curl docker`. Then let your user run Docker without `sudo` and start it:
+   `sudo usermod -aG docker $USER`, `sudo systemctl enable --now docker`, log out and back in.
+   `docker run --rm hello-world` must work before you go on. Podman works too (`podman` is used when `docker` is not
+   installed, as on Armada OS). `rsvg-convert` and `fontTools` run inside the build container, so the host needs no
+   further packages.
 
 2. Get the source, on the branch `main` (the one the releases come from):
 
@@ -207,8 +209,8 @@ on the aarch64 handheld) with several GB free and an internet connection.
 
        linux/appimage/build-appimage.sh 0400C3F00006E000 040074A01BF12000
 
-   The first run also builds the Docker image and SDL3, so it takes longer; later runs only rebuild what changed. With no title ID it builds the games already built in `linux/build/`, else Mario Kart World. The result is
-   `linux/build/appimage/Asterwake-<version>-aarch64.AppImage`.
+   The first run also builds the Docker/Podman image and SDL3, so it takes longer; later runs only rebuild what changed. With no title ID it builds the games already built in `linux/build/`, else Mario Kart World. The result is
+   `linux/build/appimage/Asterwake-<version>-aarch64.AppImage` (or the path in `NX_APPIMAGE_OUT`).
 
 5. Copy it to the handheld (a USB stick, `scp`, ...), for example to `~/Games/Asterwake-aarch64.AppImage`, and make
    it executable: `chmod +x ~/Games/Asterwake-aarch64.AppImage`. Open it with a double-click: the game window shows
@@ -222,8 +224,9 @@ Install Python 3 with PyQt6 for the game window or use the simpler `zenity` pick
 source plus the .NET 10 runtime into `~/.local/share/asterwake/packer`.
 
 **Prepare** downloads the exact source the AppImage was built from (`<NX_SOURCE_URL>/archive/<commit>.tar.gz`), so the
-commit you built must be public there. The default is this repository, which is right for a clone of `main` or a
-release tag. If you build from your own commits, push them to your own fork (GitHub or a Forgejo) and build with
+commit you built must be public there. The default is the clone's `origin` remote (when it is a GitHub or Forgejo
+repository), else this repository; a clone of `main` or a release tag is right. If you build from a fork or local
+commits, push them to a public repository that holds the commit, or pass
 `NX_SOURCE_URL=https://github.com/<you>/asterwake linux/appimage/build-appimage.sh ...`; else Prepare stops
 with a download error (an existing pack still plays).
 
@@ -239,11 +242,13 @@ library.
 ### What the script does
 
 `linux/appimage/build-appimage.sh [title ID ...]` builds `linux/build/appimage/Asterwake-<version>-aarch64.AppImage`
-on an x86_64 PC. It includes one host per title ID in `usr/bin`, SDL3 from `build-sdl3.sh` for systems without
-`libSDL3.so.0`, and the launcher `AppRun`. It downloads `appimagetool` 1.9.1 and the aarch64 runtime (type2-runtime
-20251108) from the AppImage project's GitHub releases on first use, pinned at the top of the script with the sha256 their
-release pages list (bump: the version and that hash); the cached files are checked on every run and a mismatch stops the
-build. fontTools (for `nintendo_ext.ttf`) is an exact version, a wheel, not hash-checked. It needs `rsvg-convert`.
+on an x86_64 or arm64 machine. It includes one host per title ID in `usr/bin`, SDL3 from `build-sdl3.sh` for systems
+without `libSDL3.so.0`, and the launcher `AppRun`. It downloads `appimagetool` 1.9.1 for the build machine's
+architecture (`x86_64` or `aarch64`) and the aarch64 runtime (type2-runtime 20251108) from the AppImage project's GitHub
+releases on first use, pinned at the top of the script with the sha256 their release pages list (bump: the version and
+that hash); the cached files are checked on every run and a mismatch stops the build. fontTools (for `nintendo_ext.ttf`)
+is an exact version, a wheel, not hash-checked, installed inside the build image; `rsvg-convert` (for `asterwake.png`)
+runs there too.
 
     Asterwake-aarch64.AppImage <pack folder> [game file (.nup)]
     Asterwake-aarch64.AppImage                    (no argument, from a desktop) a game picker
@@ -277,7 +282,9 @@ with no swap and 12 GB or less, texture cache evictions on a 3 ms budget a frame
 (`NX_GAMESCOPE_WSI=1` keeps it), and in the host (`linux/host/main_linux.c`, never overriding explicit settings) the
 Turnip/replay defaults `DM_VK_PROFILE_EDITS=1` (when the profile ships shader edits), `DM_VK_RAWLOAD=1`, `DM_VK_RC_GPU=1`,
 `DM_VK_MESH_PAYLOAD_DIRECT=1`, `DM_VK_REPLAY_HOT=1`, `DM_VK_PUSH_DELTA=1` and `DM_VK_FIRST_EDGES_AFTER_UPLOAD=1`.
-
+The AppImage's `AppRun` also defaults to the Armada OS settings that are not game-specific: `DM_VK_NDSR=6` (NPU spatial
+SR, falling back to SGSR 1), `DM_VK_OCCLUSION=0` with `DM_VK_OCCLUSION_FORCE=1`, `DM_VK_PREPARE_MAX_S=90` (cap the
+first-start pipeline hold) and `DISABLE_VELA_NPUSR=1`; `settings.env`, `<title ID>.env` or the environment override them.
 On Linux handhelds running Armada's `fsr4npud` Hexagon NPU daemon, `DM_VK_NDSR=6` replaces agl's colour-only NDSR
 upscaler with zero-copy dma-buf spatial SR (`960x540 -> 1920x1080` and `640x360 -> 1280x720`; `DM_VK_NDSR_NPU_MODEL`
 selects `balanced`, `hq`, `fast` or `light`, `DM_VK_NDSR_NPU_TONEMAP` selects `0` direct sqrt default or `1`/`2`

@@ -297,6 +297,14 @@ loadenv() { [ -f "$1" ] || return 0
     case "$k" in DM_*|NX_*|SDL_*|NXHOST_*) [ "$l" != "$k" ] && setdef "$k" "$v" ;; esac
   done < "$1"; }
 loadenv "$CONF/$ID.env"; loadenv "$CONF/settings.env"
+# Armada OS defaults: skip occlusion queries on Turnip (issue 28; tested clean on Mesa 26.3.1), use Armada's Hexagon NPU
+# spatial SR when fsr4npud runs (falls back to SGSR 1 otherwise), cap the first-start pipeline hold, and keep Vela's
+# swapchain NPU layer from stacking on top. These are not game-specific; settings.env, <ID>.env and the environment override them.
+setdef DM_VK_OCCLUSION 0
+setdef DM_VK_OCCLUSION_FORCE 1
+setdef DM_VK_NDSR 6
+setdef DM_VK_PREPARE_MAX_S 90
+setdef DISABLE_VELA_NPUSR 1
 setdef DM_VK_PRUNE_MS 3   # texture cache evictions spread over frames: all at once they froze a frame for about a second
 setdef DM_OPMODE handheld; setdef DM_GRAPHICS_SCALE 2; setdef DM_MEM_FILEBACK 1; setdef DM_MEM_FILEBACK_KINDS shader,texture
 # No swap: the measured texture cache limit (free memory less a reserve) falls below what a scene needs and textures are uploaded again every frame
