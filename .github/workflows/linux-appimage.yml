@@ -1,0 +1,97 @@
+# Builds the Armada-ready aarch64 Linux AppImage on every push (and manual dispatch),
+# keeping the AppImage + SHA-256 as workflow build artifacts (30-day retention) and, on
+# main pushes, updating the rolling `armada-prerelease` GitHub pre-release so users can
+# download recent untested builds directly without needing a GitHub login.
+name: linux-appimage
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      game_ids:
+        description: 'Space-separated title IDs to bundle (empty = all nxGames in android/app/gradle.properties)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-appimage-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-appimage:
+    name: Build aarch64 Linux AppImage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve game IDs and build version
+        id: meta
+        run: |
+          ids="${{ github.event.inputs.game_ids }}"
+          if [ -z "$ids" ]; then
+            ids=$(sed -n 's/^nxGames=//p' android/app/gradle.properties | tr ',' ' ')
+          fi
+          sha=$(git rev-parse --short HEAD)
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Building hosts for: $ids (commit $sha)"
+
+      - name: Build asterwake.AppImage (aarch64)
+        env:
+          NX_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+          NX_APPIMAGE_OUT: ${{ github.workspace }}/dist/asterwake.AppImage
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          # shellcheck disable=SC2086
+          sh linux/appimage/build-appimage.sh ${{ steps.meta.outputs.ids }}
+          (cd dist && sha256sum asterwake.AppImage > asterwake.AppImage.sha256)
+          ls -lh dist/
+          cat dist/asterwake.AppImage.sha256
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: asterwake-aarch64-appimage-${{ steps.meta.outputs.sha }}
+          path: |
+            dist/asterwake.AppImage
+            dist/asterwake.AppImage.sha256
+          retention-days: 30
+
+      - name: Update rolling prerelease on main
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="armada-prerelease"
+          sha="${{ steps.meta.outputs.sha }}"
+          full_sha="${{ github.sha }}"
+          notes=$(cat <<EOF
+          Rolling untested Armada aarch64 Linux AppImage build from \`${{ github.ref_name }}\` (\`${sha}\`).
+
+          - Commit: \`${full_sha}\`
+          - Bundled hosts: \`${{ steps.meta.outputs.ids }}\`
+          - Defaults: \`DM_GRAPHICS_SCALE=0\`, \`DM_VK_NDSR=6\` (1-frame async Armada Hexagon NPU SR with automatic SGSR 1 fallback, \`npu540\` default overlay; \`NX_SCENE=360p\` is a little faster), \`DM_VK_OCCLUSION=0\` + \`DM_VK_OCCLUSION_FORCE=1\`, \`DM_VK_PREPARE_MAX_S=90\`, \`DISABLE_VELA_NPUSR=1\`.
+
+          Install on Armada OS: copy \`asterwake.AppImage\` to \`/var/home/armada/app-images/asterwake.AppImage\` and \`chmod +x\`.
+          EOF
+          )
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "Asterwake Armada aarch64 (prerelease ${sha})" --notes "$notes" --prerelease --target "$full_sha"
+            gh release upload "$tag" dist/asterwake.AppImage dist/asterwake.AppImage.sha256 --clobber
+          else
+            gh release create "$tag" dist/asterwake.AppImage dist/asterwake.AppImage.sha256 \
+              --title "Asterwake Armada aarch64 (prerelease ${sha})" --notes "$notes" --prerelease --target "$full_sha"
+          fi

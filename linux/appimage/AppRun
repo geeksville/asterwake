@@ -322,8 +322,9 @@ elif [ -n "$cap" ]; then setdef DM_FPS_TARGET "$cap"; fi
 [ "${NX_HOLD60:-0}" = 1 ] && gt fps_steps && setdef DM_FPS_HOLD60 1
 # 3D resolution: game.tsv scene_arg (arguments, e.g. Star Fox) or pack.tsv scene_res (RomFS overlay, e.g. 540p/360p/medium).
 # When NX_SCENE is unset and the pack ships a scene_res overlay matching DM_VK_NDSR=6 (Armada NPU SR), default to
-# 360p->1080p NPU CuNNy with native 1080p HUD (DM_GRAPHICS_SCALE=0 + 360p overlay -> 640x360 -> 1280x720 NPU -> 1920x1080;
-# or DM_GRAPHICS_SCALE=2 + npu540/540p -> 640x360 -> 1280x720). Set NX_SCENE=off (or DM_ROMFS_OVERLAY=) for dynamic res.
+# 540p->1080p NPU CuNNy with native 1080p HUD (DM_GRAPHICS_SCALE=0 + npu540/540p -> 960x540 -> 1920x1080; set
+# NX_SCENE=360p for 360p->1080p which is a little faster, or DM_GRAPHICS_SCALE=2 for 360p->720p). Set NX_SCENE=off
+# (or DM_ROMFS_OVERLAY=) to keep the game's own dynamic resolution.
 sr_path() { awk -F'\t' -v n="$1" '$1=="scene_res" && $2==n {print $3; exit}' "$PACK/pack.tsv" 2>/dev/null; }
 if [ -n "${NX_SCENE:-}" ]; then
   if [ "$NX_SCENE" = off ] || [ "$NX_SCENE" = default ] || [ "$NX_SCENE" = none ]; then
@@ -336,8 +337,8 @@ if [ -n "${NX_SCENE:-}" ]; then
     else note "3D resolution $NX_SCENE: not a choice of this game, the game's own"; fi
   fi
 elif [ "${DM_VK_NDSR:-4}" = 6 ] && [ -z "${DM_ROMFS_OVERLAY+x}" ]; then
-  if [ "${DM_GRAPHICS_SCALE:-2}" = 0 ]; then
-    for cand in 360p npu540 540p; do
+  if [ "${DM_GRAPHICS_SCALE:-0}" = 0 ]; then
+    for cand in npu540 540p 360p; do
       sr=$(sr_path "$cand")
       if [ -n "$sr" ] && [ -d "$PACK/$sr" ]; then setdef DM_ROMFS_OVERLAY "$PACK/$sr"; note "Armada NPU 1080p default overlay $cand: $PACK/$sr"; break; fi
     done
