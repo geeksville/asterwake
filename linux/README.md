@@ -278,6 +278,12 @@ with no swap and 12 GB or less, texture cache evictions on a 3 ms budget a frame
 Turnip/replay defaults `DM_VK_PROFILE_EDITS=1` (when the profile ships shader edits), `DM_VK_RAWLOAD=1`, `DM_VK_RC_GPU=1`,
 `DM_VK_MESH_PAYLOAD_DIRECT=1`, `DM_VK_REPLAY_HOT=1`, `DM_VK_PUSH_DELTA=1` and `DM_VK_FIRST_EDGES_AFTER_UPLOAD=1`.
 
+On Linux handhelds running Armada's `fsr4npud` Hexagon NPU daemon, `DM_VK_NDSR=6` replaces agl's colour-only NDSR
+upscaler with zero-copy dma-buf spatial SR (`960x540 -> 1920x1080` and `640x360 -> 1280x720`; `DM_VK_NDSR_NPU_MODEL`
+selects `balanced`, `hq`, `fast` or `light`, `DM_VK_NDSR_NPU_TONEMAP` selects `0` direct sqrt default or `1`/`2`
+bounded HDR). If `fsr4npud` is not running, the Vulkan extensions are absent, or the scene dimensions have no matching
+graph, the host allocates no NPU pipelines or worker thread and falls back immediately to SGSR 1 (`DM_VK_NDSR=4`).
+
 Memory: every game run writes a memory trace beside its log (`<log>.mem`, one line a second: free memory, the game's
 memory and GPU memory, reads back from storage). A memory guard stops the game, and says why, when free memory (MemAvailable)
 is below `NX_MEM_GUARD_MB` (default 300) **and** the game has drawn no frame for `NX_MEM_GUARD_STALL` seconds (default 20);
