@@ -284,7 +284,9 @@ Turnip/replay defaults `DM_VK_PROFILE_EDITS=1` (when the profile ships shader ed
 `DM_VK_MESH_PAYLOAD_DIRECT=1`, `DM_VK_REPLAY_HOT=1` and `DM_VK_FIRST_EDGES_AFTER_UPLOAD=1`.
 The AppImage's `AppRun` also defaults to the Armada OS settings that are not game-specific: `DM_VK_NDSR=6` (NPU spatial
 SR, falling back to SGSR 1), `DM_VK_OCCLUSION=0` with `DM_VK_OCCLUSION_FORCE=1`, `DM_VK_PREPARE_MAX_S=90` (cap the
-first-start pipeline hold) and `DISABLE_VELA_NPUSR=1`; `settings.env`, `<title ID>.env` or the environment override them.
+first-start pipeline hold), `DISABLE_VELA_NPUSR=1`, and for any pack with `scene_res` overlays, the fast 720p output +
+360p→720p NPU overlay (`npu540`/`540p`/`360p` at `DM_GRAPHICS_SCALE=2`; or `360p`→1080p when `DM_GRAPHICS_SCALE=0`).
+`NX_SCENE` (`off`, `360p`, `540p`, `medium`, `performance`), `settings.env`, `<title ID>.env` or the environment override them.
 On Linux handhelds running Armada's `fsr4npud` Hexagon NPU daemon, `DM_VK_NDSR=6` replaces agl's colour-only NDSR
 upscaler with zero-copy dma-buf spatial SR (`<= 640x360 -> 1280x720` or `1920x1080` via 2× NPU + scaled unpack, and
 `<= 960x540 -> 1920x1080`; `DM_VK_NDSR_NPU_MODEL` selects `balanced`, `hq`, `fast` or `light`, `DM_VK_NDSR_NPU_TONEMAP`

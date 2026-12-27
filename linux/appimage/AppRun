@@ -320,11 +320,34 @@ if gt fps_decouple; then
 elif gt fps_limit; then [ -n "$cap" ] && setdef DM_FPS_LIMIT "$cap"
 elif [ -n "$cap" ]; then setdef DM_FPS_TARGET "$cap"; fi
 [ "${NX_HOLD60:-0}" = 1 ] && gt fps_steps && setdef DM_FPS_HOLD60 1
-# 3D resolution of a game whose engine takes it as arguments (game.tsv scene_arg <name> <scale or -> <arguments with {s}> <label>; Star Fox): the chosen row's
-# arguments, {s} replaced by its scale, go to the host as DM_GAME_ARGS_ADD (dm/host/main.c), as SceneRes.argLine does on Android
+# 3D resolution: game.tsv scene_arg (arguments, e.g. Star Fox) or pack.tsv scene_res (RomFS overlay, e.g. 540p/360p/medium).
+# When NX_SCENE is unset and the pack ships a scene_res overlay matching DM_VK_NDSR=6 (Armada NPU SR), default to the fast
+# 720p output + 360p->720p NPU CuNNy overlay (540p = scale 0.46875 -> 600x338 -> 640x360 NPU -> 1280x720, or npu540 = 0.5 ->
+# exact 640x360 -> 1280x720). Set NX_SCENE=off (or DM_ROMFS_OVERLAY=) to keep the game's own dynamic resolution, or
+# DM_GRAPHICS_SCALE=0 + NX_SCENE=360p (360p -> 1080p) / NX_SCENE=npu540 (540p -> 1080p) for native 1080p HUD.
+sr_path() { awk -F'\t' -v n="$1" '$1=="scene_res" && $2==n {print $3; exit}' "$PACK/pack.tsv" 2>/dev/null; }
 if [ -n "${NX_SCENE:-}" ]; then
-  sa=$(awk -F'\t' -v n="$NX_SCENE" '$1=="scene_arg" && $2==n {a=$4; gsub(/\{s\}/, $3, a); print a; exit}' "$PACK/game.tsv" 2>/dev/null)
-  if [ -n "$sa" ]; then setdef DM_GAME_ARGS_ADD "$sa"; note "3D resolution $NX_SCENE: DM_GAME_ARGS_ADD $sa"; else note "3D resolution $NX_SCENE: not a choice of this game, the game's own"; fi
+  if [ "$NX_SCENE" = off ] || [ "$NX_SCENE" = default ] || [ "$NX_SCENE" = none ]; then
+    note "3D resolution $NX_SCENE: the game's own"
+  else
+    sa=$(awk -F'\t' -v n="$NX_SCENE" '$1=="scene_arg" && $2==n {a=$4; gsub(/\{s\}/, $3, a); print a; exit}' "$PACK/game.tsv" 2>/dev/null)
+    sr=$(sr_path "$NX_SCENE")
+    if [ -n "$sa" ]; then setdef DM_GAME_ARGS_ADD "$sa"; note "3D resolution $NX_SCENE: DM_GAME_ARGS_ADD $sa"
+    elif [ -n "$sr" ] && [ -d "$PACK/$sr" ]; then setdef DM_ROMFS_OVERLAY "$PACK/$sr"; note "3D resolution $NX_SCENE: DM_ROMFS_OVERLAY $PACK/$sr"
+    else note "3D resolution $NX_SCENE: not a choice of this game, the game's own"; fi
+  fi
+elif [ "${DM_VK_NDSR:-4}" = 6 ] && [ -z "${DM_ROMFS_OVERLAY+x}" ]; then
+  if [ "${DM_GRAPHICS_SCALE:-2}" = 0 ]; then
+    for cand in 360p npu540 540p; do
+      sr=$(sr_path "$cand")
+      if [ -n "$sr" ] && [ -d "$PACK/$sr" ]; then setdef DM_ROMFS_OVERLAY "$PACK/$sr"; note "Armada NPU 1080p default overlay $cand: $PACK/$sr"; break; fi
+    done
+  else
+    for cand in npu540 540p 360p; do
+      sr=$(sr_path "$cand")
+      if [ -n "$sr" ] && [ -d "$PACK/$sr" ]; then setdef DM_ROMFS_OVERLAY "$PACK/$sr"; note "Armada NPU 720p default overlay $cand: $PACK/$sr"; break; fi
+    done
+  fi
 fi
 if [ -n "${NX_DRS:-}" ] && gt drs_ctl; then [ "$NX_DRS" -ge 100 ] 2>/dev/null && setdef DM_DRS 100,100 || setdef DM_DRS "$NX_DRS,100"; fi
 if [ "${NX_FRAMEGEN:-0}" = 1 ]; then
