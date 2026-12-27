@@ -286,10 +286,11 @@ The AppImage's `AppRun` also defaults to the Armada OS settings that are not gam
 SR, falling back to SGSR 1), `DM_VK_OCCLUSION=0` with `DM_VK_OCCLUSION_FORCE=1`, `DM_VK_PREPARE_MAX_S=90` (cap the
 first-start pipeline hold) and `DISABLE_VELA_NPUSR=1`; `settings.env`, `<title ID>.env` or the environment override them.
 On Linux handhelds running Armada's `fsr4npud` Hexagon NPU daemon, `DM_VK_NDSR=6` replaces agl's colour-only NDSR
-upscaler with zero-copy dma-buf spatial SR (`960x540 -> 1920x1080` and `640x360 -> 1280x720`; `DM_VK_NDSR_NPU_MODEL`
-selects `balanced`, `hq`, `fast` or `light`, `DM_VK_NDSR_NPU_TONEMAP` selects `0` direct sqrt default or `1`/`2`
-bounded HDR). If `fsr4npud` is not running, the Vulkan extensions are absent, or the scene dimensions have no matching
-graph, the host allocates no NPU pipelines or worker thread and falls back immediately to SGSR 1 (`DM_VK_NDSR=4`).
+upscaler with zero-copy dma-buf spatial SR (`<= 640x360 -> 1280x720` or `1920x1080` via 2× NPU + scaled unpack, and
+`<= 960x540 -> 1920x1080`; `DM_VK_NDSR_NPU_MODEL` selects `balanced`, `hq`, `fast` or `light`, `DM_VK_NDSR_NPU_TONEMAP`
+selects `0` direct sqrt default or `1`/`2` bounded HDR). If `fsr4npud` is not running, the Vulkan extensions are absent,
+or the scene dimensions have no matching graph, the host allocates no NPU pipelines or worker thread and falls back
+immediately to SGSR 1 (`DM_VK_NDSR=4`).
 
 Memory: every game run writes a memory trace beside its log (`<log>.mem`, one line a second: free memory, the game's
 memory and GPU memory, reads back from storage). A memory guard stops the game, and says why, when free memory (MemAvailable)
