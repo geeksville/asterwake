@@ -306,7 +306,7 @@ setdef DM_VK_NDSR 6
 setdef DM_VK_PREPARE_MAX_S 90
 setdef DISABLE_VELA_NPUSR 1
 setdef DM_VK_PRUNE_MS 3   # texture cache evictions spread over frames: all at once they froze a frame for about a second
-setdef DM_OPMODE handheld; setdef DM_GRAPHICS_SCALE 2; setdef DM_MEM_FILEBACK 1; setdef DM_MEM_FILEBACK_KINDS shader,texture
+setdef DM_OPMODE handheld; setdef DM_GRAPHICS_SCALE 0; setdef DM_MEM_FILEBACK 1; setdef DM_MEM_FILEBACK_KINDS shader,texture
 # No swap: the measured texture cache limit (free memory less a reserve) falls below what a scene needs and textures are uploaded again every frame
 if [ "$(awk '/^SwapTotal:/{print $2}' /proc/meminfo)" = 0 ] && [ "$(awk '/^MemTotal:/{print int($2/1048576)}' /proc/meminfo)" -le 12 ]; then setdef DM_VK_IMG_LIMIT_MB 2300; fi
 # The game options (settings.env NX_FPS_CAP, NX_HOLD60, NX_DRS, NX_FRAMEGEN*, NX_OVERLAY*) as GameActivity.java sets them, by the game's kind in its profile
@@ -321,10 +321,9 @@ elif gt fps_limit; then [ -n "$cap" ] && setdef DM_FPS_LIMIT "$cap"
 elif [ -n "$cap" ]; then setdef DM_FPS_TARGET "$cap"; fi
 [ "${NX_HOLD60:-0}" = 1 ] && gt fps_steps && setdef DM_FPS_HOLD60 1
 # 3D resolution: game.tsv scene_arg (arguments, e.g. Star Fox) or pack.tsv scene_res (RomFS overlay, e.g. 540p/360p/medium).
-# When NX_SCENE is unset and the pack ships a scene_res overlay matching DM_VK_NDSR=6 (Armada NPU SR), default to the fast
-# 720p output + 360p->720p NPU CuNNy overlay (540p = scale 0.46875 -> 600x338 -> 640x360 NPU -> 1280x720, or npu540 = 0.5 ->
-# exact 640x360 -> 1280x720). Set NX_SCENE=off (or DM_ROMFS_OVERLAY=) to keep the game's own dynamic resolution, or
-# DM_GRAPHICS_SCALE=0 + NX_SCENE=360p (360p -> 1080p) / NX_SCENE=npu540 (540p -> 1080p) for native 1080p HUD.
+# When NX_SCENE is unset and the pack ships a scene_res overlay matching DM_VK_NDSR=6 (Armada NPU SR), default to
+# 360p->1080p NPU CuNNy with native 1080p HUD (DM_GRAPHICS_SCALE=0 + 360p overlay -> 640x360 -> 1280x720 NPU -> 1920x1080;
+# or DM_GRAPHICS_SCALE=2 + npu540/540p -> 640x360 -> 1280x720). Set NX_SCENE=off (or DM_ROMFS_OVERLAY=) for dynamic res.
 sr_path() { awk -F'\t' -v n="$1" '$1=="scene_res" && $2==n {print $3; exit}' "$PACK/pack.tsv" 2>/dev/null; }
 if [ -n "${NX_SCENE:-}" ]; then
   if [ "$NX_SCENE" = off ] || [ "$NX_SCENE" = default ] || [ "$NX_SCENE" = none ]; then
