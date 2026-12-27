@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include "game_profile.h"
 struct ANativeWindow;
 int nxhost_main(int argc, char **argv);
 int nxhost_vk_selftest(struct ANativeWindow *w, int frames);
@@ -18,18 +19,41 @@ static void nx_linux_apply_defaults(void) {
     // Never overwrite an explicit user, settings.env or launcher value (overwrite=0).
     // Mirrors the general Turnip/replay stack that Android's launcher turns on via
     // profile recommendations; per-game options stay in <title ID>.env.
+    // NOTE: Tested only on Ocarina of Time (0400486024DEC000) on Armada OS / Adreno 830
+    // Turnip — other games might be different and may need overrides in <title ID>.env.
 #ifdef NX_PROFILE_EDITS
     setenv("DM_VK_PROFILE_EDITS", "1", 0);
 #endif
     setenv("DM_VK_RAWLOAD", "1", 0);
     setenv("DM_VK_RC_GPU", "1", 0);
-    // DM_VK_IMG_PARK stays off: pressure-gate eviction of live GPU render targets
-    // produced a solid white frame on Linux Turnip (Adreno 830, Mesa 26.3.1).
-    // DM_VK_PUSH_DELTA stays off: marked off until phone-checked in docs/env_switches.tsv
-    // (drivers that mishandle incremental push descriptors can corrupt bindings).
+    // Keep Asterwake's GMEM-friendly compute mesh emulation (vka_memu.c) by default:
+    // Turnip has no native Adreno hardware mesh-shader backend, and Turnip's compute
+    // VK_EXT_mesh_shader emulation forces passes with mesh draws into SYSMEM (~11% slower
+    // on OoT / Adreno 830). Set DM_VK_MESH=1 to opt into the driver's extension.
+    setenv("DM_VK_MESH", "0", 0);
+    setenv("DM_VK_MESH_EMU_SOA", "1", 0);
+    setenv("DM_VK_MESH_EMU_SEARCH", "1", 0);
     setenv("DM_VK_MESH_PAYLOAD_DIRECT", "1", 0);
     setenv("DM_VK_REPLAY_HOT", "1", 0);
     setenv("DM_VK_FIRST_EDGES_AFTER_UPLOAD", "1", 0);
+    // Verified lossless on OoT / Adreno 830 Turnip (46.3-46.6 fps, 20.0 ms GPU, -1.3 ms CPU
+    // recording, pixel-identical screenshots). Tested only on OoT; other games might differ.
+    setenv("DM_VK_PUSH_DELTA", "1", 0);
+    setenv("DM_VK_UB_JOIN", "1", 0);
+    setenv("DM_VK_UB_SHADOWS", "1", 0);
+    setenv("DM_VK_IMG_SAMP_MEMO", "1", 0);
+    setenv("DM_VK_TEX_SCOPED", "1", 0);
+    setenv("DM_MEM_KEEP_MB", "8", 0);
+    // DM_VK_IMG_PARK stays off: pressure-gate eviction of live GPU render targets
+    // produced a solid white frame on Linux Turnip (Adreno 830, Mesa 26.3.1).
+    // DM_VK_UNPLACE_ASYNC and DM_OOT_SHORT_YIELD stay off: regressed pacing (~-2.5 fps,
+    // +3.4 ms p95) on Linux Turnip vs VK_EXT_map_memory_placed.
+    if (!strcmp(DM_GAME_ID, "0400486024DEC000")) {
+        // OoT-specific defaults (tested only on OoT v131072 / Adreno 830 Turnip).
+        setenv("DM_OOT_FPS_UNLOCK", "1", 0);
+        setenv("DM_VK_OOT_LIGHT_ATLAS_PREFETCH", "1", 0);
+        setenv("DM_OOT_SHADOW_RANGE", "200", 0);
+    }
 }
 
 int nx_linux_entry(int argc, char **argv) {
