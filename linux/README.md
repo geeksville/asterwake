@@ -282,11 +282,9 @@ with no swap and 12 GB or less, texture cache evictions on a 3 ms budget a frame
 (`NX_GAMESCOPE_WSI=1` keeps it), and in the host (`linux/host/main_linux.c`, never overriding explicit settings; tested
 only on Ocarina of Time — other games might be different) the Turnip/replay defaults `DM_VK_PROFILE_EDITS=1` (when the
 profile ships shader edits), `DM_VK_RAWLOAD=1`, `DM_VK_RC_GPU=1`, `DM_VK_MESH=0` (keeps Asterwake's GMEM-friendly
-`vka_memu.c` path over Turnip's SYSMEM-forcing compute `VK_EXT_mesh_shader` emulation), `DM_VK_MESH_EMU_SOA=1`,
-`DM_VK_MESH_EMU_SEARCH=1`, `DM_VK_MESH_PAYLOAD_DIRECT=1`, `DM_VK_REPLAY_HOT=1`, `DM_VK_FIRST_EDGES_AFTER_UPLOAD=1`,
-`DM_VK_PUSH_DELTA=1`, `DM_VK_UB_JOIN=1`, `DM_VK_UB_SHADOWS=1`, `DM_VK_IMG_SAMP_MEMO=1`, `DM_VK_TEX_SCOPED=1`, and
-`DM_MEM_KEEP_MB=8` (plus `DM_OOT_FPS_UNLOCK=1`, `DM_VK_OOT_LIGHT_ATLAS_PREFETCH=1`, and `DM_OOT_SHADOW_RANGE=200` on
-Ocarina of Time `0400486024DEC000`).
+`vka_memu.c` path over Turnip's SYSMEM-forcing compute `VK_EXT_mesh_shader` emulation), `DM_VK_MESH_PAYLOAD_DIRECT=1`,
+`DM_VK_REPLAY_HOT=1`, `DM_VK_FIRST_EDGES_AFTER_UPLOAD=1`, and `DM_MEM_KEEP_MB=8` (plus `DM_VK_OOT_LIGHT_ATLAS_PREFETCH=1`
+and `DM_OOT_SHADOW_RANGE=200` on Ocarina of Time `0400486024DEC000`).
 The AppImage's `AppRun` also defaults to the Armada OS settings that are not game-specific: `DM_GRAPHICS_SCALE=0`
 (native 1080p window/HUD), `DM_VK_NDSR=6` (NPU spatial SR with 1-frame async overlap, falling back to SGSR 1),
 `DM_VK_OCCLUSION=0` with `DM_VK_OCCLUSION_FORCE=1`, `DM_VK_PREPARE_MAX_S=90` (cap the first-start pipeline hold),

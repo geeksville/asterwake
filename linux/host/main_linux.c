@@ -31,26 +31,17 @@ static void nx_linux_apply_defaults(void) {
     // VK_EXT_mesh_shader emulation forces passes with mesh draws into SYSMEM (~11% slower
     // on OoT / Adreno 830). Set DM_VK_MESH=1 to opt into the driver's extension.
     setenv("DM_VK_MESH", "0", 0);
-    setenv("DM_VK_MESH_EMU_SOA", "1", 0);
-    setenv("DM_VK_MESH_EMU_SEARCH", "1", 0);
     setenv("DM_VK_MESH_PAYLOAD_DIRECT", "1", 0);
     setenv("DM_VK_REPLAY_HOT", "1", 0);
     setenv("DM_VK_FIRST_EDGES_AFTER_UPLOAD", "1", 0);
-    // Verified lossless on OoT / Adreno 830 Turnip (46.3-46.6 fps, 20.0 ms GPU, -1.3 ms CPU
-    // recording, pixel-identical screenshots). Tested only on OoT; other games might differ.
-    setenv("DM_VK_PUSH_DELTA", "1", 0);
-    setenv("DM_VK_UB_JOIN", "1", 0);
-    setenv("DM_VK_UB_SHADOWS", "1", 0);
-    setenv("DM_VK_IMG_SAMP_MEMO", "1", 0);
-    setenv("DM_VK_TEX_SCOPED", "1", 0);
     setenv("DM_MEM_KEEP_MB", "8", 0);
-    // DM_VK_IMG_PARK stays off: pressure-gate eviction of live GPU render targets
-    // produced a solid white frame on Linux Turnip (Adreno 830, Mesa 26.3.1).
-    // DM_VK_UNPLACE_ASYNC and DM_OOT_SHORT_YIELD stay off: regressed pacing (~-2.5 fps,
-    // +3.4 ms p95) on Linux Turnip vs VK_EXT_map_memory_placed.
+    // Experimental descriptor/UB/mesh caching switches (DM_VK_PUSH_DELTA, DM_VK_UB_JOIN,
+    // DM_VK_UB_SHADOWS, DM_VK_IMG_SAMP_MEMO, DM_VK_TEX_SCOPED, DM_VK_MESH_EMU_SOA,
+    // DM_VK_MESH_EMU_SEARCH) stay at upstream default (0) until verified across gameplay
+    // and UI passes; DM_VK_IMG_PARK stays off (white frame on Linux Turnip);
+    // DM_VK_UNPLACE_ASYNC and DM_OOT_SHORT_YIELD stay off (regressed pacing on Linux).
     if (!strcmp(DM_GAME_ID, "0400486024DEC000")) {
         // OoT-specific defaults (tested only on OoT v131072 / Adreno 830 Turnip).
-        setenv("DM_OOT_FPS_UNLOCK", "1", 0);
         setenv("DM_VK_OOT_LIGHT_ATLAS_PREFETCH", "1", 0);
         setenv("DM_OOT_SHADOW_RANGE", "200", 0);
     }
