@@ -160,6 +160,7 @@
     X(DM_VK_FSR3_SHARP,          0.5, live, present, "", 0, "=<0-1>: FSR 3.1's sharpening (RCAS): 1 the most, 0 off; the launcher's Sharpness slider sets it (its step /...") \
     X(DM_VK_FSR3_WAVE,           V.driver_id == VK_DRIVER_ID_MESA_TURNIP, restart, present, "", 0, "=0|1: FSR 3.1's luma and shading pyramids reduce with quad shuffles (1, where compute reports them) or with...") \
     X(DM_VK_FSR_SHARP,           0.25, live, present, "", 0, "=<stops>: DM_VK_FSR's RCAS sharpening in stops: 0 is the strongest, each stop halves it (AMD's scale,...") \
+    X(DM_VK_FS_QUAD_BFLY,        1, restart, shader, "", 0, "0 / 1: pixel shaders' width-4 SHFL.BFLY derivatives as OpGroupNonUniformQuadSwap with FragCoord quad lanes") \
     X(DM_VK_GATE_EVENT,          VKS_AT_USE, restart, sync, "", 0, "0: a gate (a GPU wait for an event the CPU sets, DM_VK_EVENT_GATE) has no host event: the gated work waits...") \
     X(DM_VK_GMEM_REACH,          0, restart, mem, "", 0, "=<MiB>: with DM_VK_SB_PEEK, each 64-bit word among the first 32 of a peeked storage buffer that lies in a...") \
     X(DM_VK_GPL,                 VKS_AT_USE, restart, pso, "", 0, "0: graphics pipeline libraries off: a pipeline the cache lacks is made whole instead of linked from stage...") \

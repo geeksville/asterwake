@@ -20,8 +20,10 @@ FITS(queue_builder_t, NVNqueueBuilder);
 typedef struct { uint32_t magic; NVNdevice *dev; uint64_t submits; int origin_ll; uint64_t serial; uint64_t last_fence; } queue_t;   // last_fence: its last submission's (nvnQueueFenceSync)  FITS(queue_t, NVNqueue);
 
 typedef struct { NVNdevice *dev; void *mem; uint64_t size; uint32_t flags; } pool_builder_t;  FITS(pool_builder_t, NVNmemoryPoolBuilder);
-// A virtual pool (flags 0x200) keeps its sparse state in vp (hle_nvn.c struct vpool, NULL for an aliased one); vmode: 0 not mapped yet, 1 aliased onto one physical pool, 2 sparse
-typedef struct { uint32_t magic, flags; uint8_t *mem; uint64_t size; struct vpool *vp; int vmode; } pool_t;   FITS(pool_t, NVNmemoryPool);
+// A virtual pool (flags 0x200) keeps its sparse state in vp (hle_nvn.c struct vpool, NULL for an aliased one); vmode: 0 not mapped yet, 1 aliased onto one physical pool, 2 sparse.
+// Inlined SDK / nn::gfx buffer helpers read the pool's GPU base address directly at NVNmemoryPool +0x18 (Ocarina of Time main+0x8e6ff0, +0x8eba80, +0x8e3b00).
+typedef struct { uint32_t magic, flags; uint8_t *mem; uint64_t size; uint64_t gpu_addr; struct vpool *vp; int vmode; } pool_t;   FITS(pool_t, NVNmemoryPool);
+_Static_assert(offsetof(pool_t, gpu_addr) == 0x18, "NVNmemoryPool guest GPU address");
 
 typedef struct { const pool_t *pool; int64_t off; int32_t n; } dpool_t;                       // Texture / sampler descriptor pool
 FITS(dpool_t, NVNtexturePool); FITS(dpool_t, NVNsamplerPool);

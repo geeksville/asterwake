@@ -114,6 +114,18 @@ static void half_bcast(uint64_t key, int run, int lib_stage, uint32_t **w, size_
     static _Atomic int c; if (atomic_fetch_add(&c, 1) < 8) VLOGQ(shader, "shader %016llx: %d half-subgroup shuffles as broadcasts (DM_VK_HALF_BCAST)", (unsigned long long)key, n);
     free(*w); *w = o; *nb = on * 4;
 }
+// Pixel shaders' manual 2x2 quad derivatives (width-4 SHFL.BFLY 0x1c03 + SubgroupLocalInvocationId & 3) rewritten as OpGroupNonUniformQuadSwap and FragCoord quad indices
+// where the device supports quad subgroup operations in fragment shaders (DM_VK_FS_QUAD_BFLY, restart, default 1): keeps helper lanes and 2x2 quad pairing across OpKill / early-Z
+static void fs_quad_bfly(uint64_t key, int run, uint32_t **w, size_t *nb) {
+    if (run != DMSH_VK_STAGE_FS || g_sg_one[run]) return;
+    if (!(V.subgroup_ops & VK_SUBGROUP_FEATURE_QUAD_BIT) || !(V.subgroup_stages & VK_SHADER_STAGE_FRAGMENT_BIT)) return;
+    if (!VKA_ENV("DM_VK_FS_QUAD_BFLY", 1)) return;
+    size_t on = 0; int swaps = 0, lanes = 0; char e[256] = "";
+    uint32_t *o = vka_spv_fs_quad_bfly(*w, *nb / 4, &on, &swaps, &lanes, e, sizeof e);
+    if (!o) { if (e[0]) { static _Atomic int c; if (atomic_fetch_add(&c, 1) < 8) VRED("pixel shader %016llx: quad butterfly shuffles not rewritten: %s", (unsigned long long)key, e); } return; }
+    static _Atomic int c; if (atomic_fetch_add(&c, 1) < 8) VLOGQ(shader, "pixel shader %016llx: %d width-4 butterfly shuffles as quad swaps, %d quad lane masks from FragCoord (DM_VK_FS_QUAD_BFLY)", (unsigned long long)key, swaps, lanes);
+    free(*w); *w = o; *nb = on * 4;
+}
 // DM_VK_ONE_LANE_BASE (restart; default 1): 1 = a one-lane compute shader takes the base module, and single_lane leaves a module that addresses whole subgroups as built;
 // 0 = neither (the shuffle module is rewritten like any other)
 static _Atomic int g_one_lane_base = -1;
@@ -546,7 +558,7 @@ static void single_lane(uint64_t key, int stage, uint32_t **w, size_t *nb) {
 // (single_lane), else half-subgroup shuffles as broadcasts where run has exactly 64 lanes (half_bcast; DM_VK_HALF_BCAST picks by the library stage, lib_stage)
 static void sub_words(uint64_t key, int run, int lib_stage, uint32_t **w, size_t *nb) {
     if (runs_one_lane(key, run)) single_lane(key, run, w, nb);
-    else half_bcast(key, run, lib_stage, w, nb);
+    else { fs_quad_bfly(key, run, w, nb); half_bcast(key, run, lib_stage, w, nb); }
 }
 // A geometry shader that may emit nothing for a primitive emits a degenerate one instead (vka_spv_gs_fill: Qualcomm's driver stops the GPU when the binning and rendering
 // passes of Adreno's tiled rendering disagree on what such a shader emitted). DM_VK_GS_FILL: 1 on Qualcomm's driver, 0 elsewhere (Turnip untested); 0 / 1 to choose. Logged

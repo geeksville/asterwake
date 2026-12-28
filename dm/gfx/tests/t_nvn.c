@@ -150,6 +150,8 @@ static void pool_access(void) {   // CPU mappings follow the pool's CPU access; 
         EXPECT("pool map respects CPU access", 1, P(nvnMemoryPoolMap)(&pool) == (i ? mem : NULL));
         EXPECT("buffer map respects CPU access and offset", 1, P(nvnBufferMap)(&buf) == (i ? mem + offset : NULL));
         EXPECT("GPU address survives CPU_NO_ACCESS", (uintptr_t)mem + offset, P(nvnBufferGetAddress)(&buf));
+        uint64_t pool_gpu_addr = 0; memcpy(&pool_gpu_addr, (const uint8_t *)&pool + 0x18, sizeof pool_gpu_addr);
+        EXPECT("pool +0x18 holds GPU base address", (uintptr_t)mem, pool_gpu_addr);
         P(nvnBufferFinalize)(&buf); P(nvnMemoryPoolFinalize)(&pool);
     }
     NVNmemoryPool physical = {0}, virtual_pool = {0}; NVNbuffer buf;

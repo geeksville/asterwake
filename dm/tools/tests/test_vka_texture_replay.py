@@ -2046,6 +2046,60 @@ int main(void) {
         run_fixture(code, DM / "gfx/vk_android/vka_bind.c")
 
 
+    def test_3d_slice_sampled_views(self):
+        vkah = (DM / "gfx/vk_android/vka.h").read_text()
+        vka_slice = vkah[vkah.index("// ---------- Textures (vka_tex.c) ----------"):vkah.index("vka_img *vka_tex_get(")]
+        code = r"""
+#include <assert.h>
+#include <stdatomic.h>
+#include <vulkan/vulkan_core.h>
+#include "nvn_obj.h"
+#include "vka_fmtlist.h"
+#include "vka_soft.h"
+struct vks_img;
+#define vka_fmt_of vka_fmt_of_decl
+""" + vka_slice + r"""
+#undef vka_fmt_of
+static struct { int replay_hot; } V;
+typedef struct { tex_t t; view_t v; uint8_t has_v, img; } treg_ent;
+static struct { VkImageViewType vt; uint32_t l0, nl, a0, na; } last_iv;
+static VkImageView image_view(vka_img *im, VkFormat fmt, VkImageViewType vt, VkImageAspectFlags asp,
+                              uint32_t l0, uint32_t nl, uint32_t a0, uint32_t na,
+                              const VkComponentMapping *swz, VkFormat *actual) {
+    (void)im; (void)asp; (void)swz;
+    if (actual) *actual = fmt;
+    last_iv.vt = vt; last_iv.l0 = l0; last_iv.nl = nl; last_iv.a0 = a0; last_iv.na = na;
+    return (VkImageView)(uintptr_t)1;
+}
+static int vka_fmt_of(int fmt, vka_fmt *out) { (void)fmt; *out = (vka_fmt){.vk = VK_FORMAT_R16_SFLOAT, .view = VK_FORMAT_R16_SFLOAT}; return 1; }
+#define VLOG(...) ((void)0)
+"""
+        code += section("static VkImageViewType view_type(", "uint64_t nvn_pool_fin(")
+        code += section("static VkComponentSwizzle swz1(", "// DM_VK_IMG_UPGRADE=0:")
+        code += r"""
+int main(void) {
+    vka_img im = {.w = 512, .h = 512, .depth = 64, .levels = 3, .layers = 1, .samples = 1,
+                  .aspect = VK_IMAGE_ASPECT_COLOR_BIT, .cflags = VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT};
+    im.d.target = NVN_TEXTURE_TARGET_3D; im.d.format = 0x3d;
+    treg_ent e = {0}; e.t.d = im.d;
+    assert(view_of(&e, &im, VK_IMAGE_VIEW_TYPE_3D, 0, VK_FORMAT_UNDEFINED, NULL) != VK_NULL_HANDLE);
+    assert(last_iv.vt == VK_IMAGE_VIEW_TYPE_3D && last_iv.nl == 3 && last_iv.a0 == 0 && last_iv.na == 1);
+    assert(view_of(&e, &im, VK_IMAGE_VIEW_TYPE_2D_ARRAY, 0, VK_FORMAT_UNDEFINED, NULL) != VK_NULL_HANDLE);
+    assert(last_iv.vt == VK_IMAGE_VIEW_TYPE_2D_ARRAY && last_iv.l0 == 0 && last_iv.nl == 1 && last_iv.a0 == 0 && last_iv.na == 64);
+    e.has_v = 1; e.v.set_levels = 1; e.v.base_level = 1; e.v.nlevels = 2; e.v.set_layers = 1; e.v.min_layer = 4; e.v.nlayers = 40;
+    assert(view_of(&e, &im, VK_IMAGE_VIEW_TYPE_2D_ARRAY, 0, VK_FORMAT_UNDEFINED, NULL) != VK_NULL_HANDLE);
+    assert(last_iv.vt == VK_IMAGE_VIEW_TYPE_2D_ARRAY && last_iv.l0 == 1 && last_iv.nl == 1 && last_iv.a0 == 4 && last_iv.na == 28);
+    assert(view_of(&e, &im, VK_IMAGE_VIEW_TYPE_2D, 0, VK_FORMAT_UNDEFINED, NULL) != VK_NULL_HANDLE);
+    assert(last_iv.vt == VK_IMAGE_VIEW_TYPE_2D && last_iv.l0 == 1 && last_iv.nl == 1 && last_iv.a0 == 4 && last_iv.na == 1);
+    assert(view_of(&e, &im, VK_IMAGE_VIEW_TYPE_2D_ARRAY, 1, VK_FORMAT_UNDEFINED, NULL) == VK_NULL_HANDLE);
+    im.cflags = 0;
+    assert(view_of(&e, &im, VK_IMAGE_VIEW_TYPE_2D_ARRAY, 0, VK_FORMAT_UNDEFINED, NULL) == VK_NULL_HANDLE);
+    return 0;
+}
+"""
+        run_fixture(code)
+
+
     def test_keep_windows_follow_out_of_ram(self):   # VKA_ENV keeps a call site's first value until a live env line, so a default that follows g_img_tight never changed (e8v, 484)
         import re
         nest = r'[^()]*(?:\([^()]*(?:\([^()]*\)[^()]*)*\)[^()]*)*'
